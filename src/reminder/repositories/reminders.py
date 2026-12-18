@@ -33,7 +33,8 @@ class ReminderRepository:
             self.db.close()
             raise
     
-    def get_reminders_to_show(self) -> list[Reminder]:
+    def get_reminders_to_show(self, now: datetime | None = None) -> list[Reminder]:
+        now = now or datetime.now(timezone.utc)
         rows = self.db.execute(
             """
             SELECT r.id, r.due, r.data, r.repeat, r.enabled FROM reminders r
@@ -44,9 +45,9 @@ class ReminderRepository:
                 SELECT 1 FROM reminders_log rl
                 WHERE rl.reminder_id = r.id
                     AND (r.repeat = 0 OR date(rl.date) = date(:now))
-            )
+            ) AND (r.repeat = 0 OR strftime('%w', :now, 'localtime') NOT IN ('0', '6'))
             """,
-            {"now": datetime.now(timezone.utc).isoformat()},
+            {"now": now.astimezone(timezone.utc).isoformat()},
         ).fetchall()
         return [self._to_model(row) for row in rows]
 
